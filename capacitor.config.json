@@ -1,0 +1,8 @@
+{
+  "appId": "com.vocabsnap.note",
+  "appName": "词影笔记",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
