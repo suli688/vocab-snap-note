@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef6fb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="词影笔记" />
+  <title>词影笔记 · 背单词截图形近词辨析</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="brand-logo">词</div>
+        <div>
+          <h1 class="brand-title">词影笔记</h1>
+          <p class="brand-sub" id="headerSubtitle">截图识形近词 · 自动成笔记</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btnQuickExport" title="导出全部 Markdown" aria-label="导出">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="app-main">
+      <!-- TAB 1: SNAP / UPLOAD -->
+      <section class="view active" id="view-snap">
+        <div class="api-banner" id="apiBanner" hidden>
+          <div class="api-banner-text">
+            <strong>尚未配置 AI 接口 Key</strong>
+            <span>点右侧去设置（支持 DeepSeek / 智谱 / 硅基流动 / 通义千问 / Gemini 等）</span>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btnGoSettings">去配置</button>
+        </div>
+
+        <div class="upload-card" id="dropZone">
+          <input type="file" id="fileInput" accept="image/*" multiple hidden />
+          <div class="upload-icon">📸</div>
+          <h2>上传背单词截图</h2>
+          <p>支持单张或多张批量选择，自动压缩省流量省 Token</p>
+          <div class="upload-actions">
+            <button class="btn btn-primary btn-lg" id="btnPickImages">选择相册截图</button>
+            <button class="btn btn-ghost" id="btnTryDemo">试看示例效果</button>
+          </div>
+          <p class="upload-hint">支持墨墨 / 扇贝 / 不背单词 / 百词斩等选择题界面 · 电脑端可直接 Ctrl+V 粘贴截图</p>
+        </div>
+
+        <!-- Processing Queue -->
+        <div class="queue-section" id="queueSection" hidden>
+          <div class="section-header">
+            <h3>识别进度</h3>
+            <button class="text-btn" id="btnClearQueue">清空队列</button>
+          </div>
+          <div class="queue-list" id="queueList"></div>
+        </div>
+
+        <!-- Latest Generated Note Preview -->
+        <div class="latest-section" id="latestSection" hidden>
+          <div class="section-header">
+            <h3>最新生成笔记</h3>
+            <span class="badge badge-success">已自动存入单词本</span>
+          </div>
+          <div id="latestNoteContainer"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: NOTEBOOK -->
+      <section class="view" id="view-notes">
+        <div class="search-bar-wrap">
+          <div class="search-input-box">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" placeholder="搜索英文单词或中文释义..." />
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <div class="filter-pills">
+            <button class="pill active" data-filter="all">全部 <span id="countAll">0</span></button>
+            <button class="pill" data-filter="starred">收藏 <span id="countStarred">0</span></button>
+            <button class="pill" data-filter="today">今日 <span id="countToday">0</span></button>
+          </div>
+          <label class="toggle-mini" title="遮住英文单词自测">
+            <input type="checkbox" id="toggleQuizMode" />
+            <span>默写遮罩</span>
+          </label>
+        </div>
+
+        <div class="notes-list" id="notesList"></div>
+        <div class="empty-state" id="notesEmpty" hidden>
+          <div class="empty-emoji">📒</div>
+          <h3>单词本还是空的</h3>
+          <p>去「识图」页上传一张背单词截图，或点击「试看示例效果」体验一下吧！</p>
+        </div>
+      </section>
+
+      <!-- TAB 3: SETTINGS -->
+      <section class="view" id="view-settings">
+        <div class="settings-card">
+          <h3>🤖 AI 视觉接口配置</h3>
+          <p class="settings-desc">每次识图仅发送单张压缩图，不带历史记录，不会越用越耗 Token。API Key 仅保存在你的设备本地。</p>
+
+          <div class="form-group">
+            <label for="providerSelect">模型服务商</label>
+            <select id="providerSelect">
+              <option value="deepseek">DeepSeek（官方视觉模型 deepseek-flash，国内直连）</option>
+              <option value="zhipu">智谱清言 BigModel（GLM-4V-Flash 免费额度友好）</option>
+              <option value="siliconflow">硅基流动 SiliconFlow（Qwen2.5-VL，国内直连）</option>
+              <option value="dashscope">阿里云百炼 / 通义千问（Qwen-VL，国内直连）</option>
+              <option value="ark">火山方舟 / 豆包视觉（国内直连）</option>
+              <option value="gemini">Google Gemini（2.5 Flash 免费额度高）</option>
+              <option value="openai">OpenAI（GPT-4o-mini）</option>
+              <option value="custom">自定义 OpenAI 兼容接口</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="baseUrlGroup">
+            <label for="baseUrlInput">接口地址 (Base URL)</label>
+            <input type="url" id="baseUrlInput" placeholder="https://api.example.com/v1" />
+          </div>
+
+          <div class="form-group">
+            <label for="modelInput">模型名称 (Model)</label>
+            <input type="text" id="modelInput" placeholder="例如 glm-4v-flash" />
+            <small class="field-tip" id="modelTip"></small>
+          </div>
+
+          <div class="form-group">
+            <label for="apiKeyInput">API Key</label>
+            <div class="password-wrap">
+              <input type="password" id="apiKeyInput" placeholder="粘贴你的 API Key" autocomplete="off" />
+              <button type="button" class="text-btn" id="btnToggleKey">显示</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-row">
+              <input type="checkbox" id="includeExamples" checked />
+              <span>同时生成简短例句（关闭可再省约 30% Token）</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" id="btnSaveSettings">保存配置</button>
+            <button class="btn btn-outline" id="btnTestApi">测试连通性</button>
+          </div>
+          <div class="test-result" id="testResult" hidden></div>
+        </div>
+
+        <div class="settings-card">
+          <h3>💾 数据备份与导出</h3>
+          <p class="settings-desc">所有单词笔记存储在手机本地。建议定期导出备份，换手机可一键恢复。</p>
+          <div class="data-actions">
+            <button class="btn btn-outline" id="btnExportMd">导出全部 Markdown</button>
+            <button class="btn btn-outline" id="btnExportJson">导出 JSON 备份</button>
+            <button class="btn btn-outline" id="btnImportJson">导入 JSON 恢复</button>
+            <input type="file" id="importFileInput" accept=".json,application/json" hidden />
+          </div>
+          <div class="danger-row">
+            <button class="text-btn danger" id="btnClearAllNotes">清空全部笔记</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>📱 安装到安卓手机桌面</h3>
+          <ol class="install-steps">
+            <li>用安卓手机浏览器（Chrome / Edge / 夸克等）打开本页面</li>
+            <li>点击浏览器菜单中的 <strong>「添加到主屏幕」</strong> 或 <strong>「安装应用」</strong></li>
+            <li>桌面即生成独立图标，全屏运行，离线也能查看已存笔记</li>
+          </ol>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="snap">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>识图</span>
+      </button>
+      <button class="nav-item" data-tab="notes">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>单词本</span>
+        <span class="nav-badge" id="navNotesBadge" hidden>0</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Edit Word Modal -->
+  <div class="modal-backdrop" id="editModal" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>编辑单词条</h3>
+        <button class="icon-btn" id="btnCloseModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="editWord">英文单词</label>
+          <input type="text" id="editWord" />
+        </div>
+        <div class="form-group">
+          <label for="editPhonetic">音标</label>
+          <input type="text" id="editPhonetic" />
+        </div>
+        <div class="form-group">
+          <label for="editPos">词性</label>
+          <input type="text" id="editPos" />
+        </div>
+        <div class="form-group">
+          <label for="editMeaning">中文释义</label>
+          <input type="text" id="editMeaning" />
+        </div>
+        <div class="form-group">
+          <label for="editTip">辨析/记忆技巧</label>
+          <textarea id="editTip" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="editExample">例句</label>
+          <textarea id="editExample" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelModal">取消</button>
+        <button class="btn btn-primary" id="btnSaveWordEdit">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
